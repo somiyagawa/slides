@@ -5,5 +5,7 @@ Presentation slides by So Miyagawa (University of Tsukuba), published with GitHu
 | Talk | Venue | Date |
 |---|---|---|
 | [Reading Ancient Egyptian and Coptic with AI](https://somiyagawa.github.io/slides/tohoku2026/) | Tohoku University | 2026-12-07 |
+| [ICoMa: A Browser-Based Text Reuse / Intertextuality Detection Machine](https://somiyagawa.github.io/slides/dala2026/) | DALA 2026 | 2026-12-11 |
+| [AI and Digital Tools in Indigenous Language Education｜AI與數位工具在原住民族語言教育中的應用](https://somiyagawa.github.io/slides/ndhu2026/) | National Dong Hwa University (guest lecture) | 2026-12-11 |
 
-Each deck is a single self-contained HTML file in its own folder (e.g. `tohoku2026/index.html`).
+Each deck is a single self-contained HTML file in its own folder (e.g. `tohoku2026/index.html`); screen recordings, where a deck has them, sit beside it in `media/`.
