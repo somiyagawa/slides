@@ -2749,6 +2749,15 @@ body.sm button{font:inherit;cursor:pointer;color:inherit}
 .sm-click:hover{filter:brightness(1.3)}
 .sm-break{margin:12px 14px 2px;padding:10px 16px;border-radius:10px;background:rgba(255,212,71,.14);color:#FFD447;font-weight:800;font-size:20px}
 .sm-end{text-align:center;color:#59627a;margin-top:40px}
+#sm-preview{display:none;position:fixed;right:16px;width:var(--pv);z-index:9}
+body.pv #sm-preview{display:block}
+body.pv #sm-main{margin-right:calc(var(--pv) + 32px);margin-left:max(0px,calc((100vw - var(--pv) - 32px - 1120px) / 2))}
+#sm-pvbox{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px var(--acc),0 10px 30px rgba(0,0,0,.5)}
+#sm-frame{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+#sm-pvhit{position:absolute;inset:0;cursor:pointer}
+#sm-pvwait{position:absolute;inset:0;display:grid;place-items:center;color:#7d8bad;font-size:14px;text-align:center;padding:10px}
+#sm-pvcap{font-size:13px;color:#8190b5;margin-top:6px}#sm-pvcap span{color:#59627a}
+body.light #sm-pvbox{box-shadow:0 0 0 2px #2747C7,0 8px 24px rgba(0,0,0,.18)}
 html.sm-html body.light{background:#f6f2e8!important;color:#1f1c2c}
 body.light #sm-bar{background:rgba(246,242,232,.97);border-bottom-color:rgba(0,0,0,.12)}
 body.light .sm-btn{background:#e3dccb;color:#1f1c2c}body.light .sm-btn.sm-big{background:#F2B233;color:#1f1c2c}
@@ -2764,24 +2773,31 @@ if (!window.__SCRIPT_MODE) deckSide(); else scriptSide();
 
 /* ===== the slides window ===== */
 function deckSide() {
-  const D = () => window.__deck;
+  const D = () => window.__deck, MIRROR = new URLSearchParams(location.search).has('mirror');
   const state = () => { const d = D(); if (!d) return null; const s = d.slides[d.cur]; return { t: 'state', cur: d.cur, step: d.step, n: d.stepsOf(s).length, N: d.slides.length }; };
   let last = '';
   const push = force => { const st = state(); if (!st || !bc) return; const k = st.cur + ':' + st.step + ':' + st.n; if (force || k !== last) { last = k; bc.postMessage(st); } };
-  setInterval(() => push(false), 120);
+  if (!MIRROR) setInterval(() => push(false), 120);
   let job = 0;
-  const goTo = async (i, k, M) => {
+  const goTo = async (i, k, M, exact) => {
     const d = D(), my = ++job; if (!d) return;
     if (d.cur !== i) d.go(i);
     for (let t = 0; t < 100 && (d.busy || d.cur !== i); t++) { await sleep(60); if (my !== job) return; }
     await sleep(150); if (my !== job) return;
-    const n = d.stepsOf(d.slides[i]).length, want = n === M - 1 ? k : M > 1 ? Math.round(k * n / (M - 1)) : 0;
+    const n = d.stepsOf(d.slides[i]).length, want = exact ? Math.min(k, n) : n === M - 1 ? k : M > 1 ? Math.round(k * n / (M - 1)) : 0;
     for (let g = 0; g < 60 && d.step !== want; g++) {
       if (my !== job || d.cur !== i) return;
       if (!d.busy && !d.seq) d.step < want ? d.next() : d.prev();
       await sleep(d.step < want ? 240 : 160);
     }
   };
+  if (MIRROR) {
+    /* a silent copy inside the script window that follows the slides window */
+    document.documentElement.classList.add('mirror');
+    const ms = document.createElement('style'); ms.textContent = 'html.mirror .ui,html.mirror #notes,html.mirror #help,html.mirror #skip{display:none!important}html.mirror,html.mirror body{cursor:default!important}'; document.head.appendChild(ms);
+    if (bc) { bc.onmessage = e => { const m = e.data || {}; if (m.t === 'state' && D()) { const d = D(); if (d.cur !== m.cur || d.step !== m.step) goTo(m.cur, m.step, 0, true); } }; setTimeout(() => bc.postMessage({ t: 'ping' }), 400); }
+    return;
+  }
   if (bc) bc.onmessage = e => {
     const m = e.data || {}, d = D(); if (!d) return;
     if (m.t === 'next') { job++; d.next(); } else if (m.t === 'prev') { job++; d.prev(); }
@@ -2829,10 +2845,11 @@ function scriptSide() {
     <div id="sm-pos"><b id="sm-num">–</b><span id="sm-step"></span><span id="sm-nexttitle"></span></div>
     <div id="sm-clock"><span id="sm-plan"></span><span id="sm-now"></span><span id="sm-delta"></span></div>
     <div id="sm-timer"><span id="sm-el">0:00</span><button id="sm-run" class="sm-mini" title="Start / pause the talk timer">▶</button><button id="sm-reset" class="sm-mini" title="Reset the timer">↺</button></div>
-    <div id="sm-tools"><button id="sm-small" class="sm-mini" title="Smaller text">A−</button><button id="sm-large" class="sm-mini" title="Larger text">A＋</button><button id="sm-theme" class="sm-mini" title="Light / dark">◐</button><button id="sm-follow" class="sm-mini on" title="Keep the current passage in view">追従</button></div>
+    <div id="sm-tools"><button id="sm-pv" class="sm-mini on" title="Show the current slide">スライド表示</button><button id="sm-pvsize" class="sm-mini" title="Slide preview size">大きさ</button><button id="sm-small" class="sm-mini" title="Smaller text">A−</button><button id="sm-large" class="sm-mini" title="Larger text">A＋</button><button id="sm-theme" class="sm-mini" title="Light / dark">◐</button><button id="sm-follow" class="sm-mini on" title="Keep the current passage in view">追従</button></div>
     <div id="sm-link"><i id="sm-dot"></i><span id="sm-linktext">slides not found</span><button id="sm-open" class="sm-mini">スライドを開く Open slides</button></div>
   </div>
 </header>
+<aside id="sm-preview"><div id="sm-pvbox"><div id="sm-pvwait">スライドの窓を待っています… waiting for the slides window</div></div><div id="sm-pvcap">現在のスライド ｜ current slide <span>（クリックで次へ click = next）</span></div></aside>
 <main id="sm-main"><h1 id="sm-title">${esc(deckTitle)}</h1><p class="sm-hint">台本をクリックすると、スライドがその箇所へ移動します。→ · Space · PageDown で次へ、← · PageUp で戻ります。 ｜ Click any passage to send the slides there; → / Space / PageDown for next, ← / PageUp for back.</p>
 ${SL.map(s => `<section class="sm-sl${s.ref ? ' sm-ref' : ''}" id="sm-s${s.i}" data-i="${s.i}">
   <h2><span class="sm-n">${s.i + 1}</span><span class="sm-t">${esc(s.title || s.id)}</span><span class="sm-tm">${s.from ? esc(s.from + (s.to ? '–' + s.to : '')) : s.ref ? 'reference' : ''}</span></h2>
@@ -2841,7 +2858,17 @@ ${SL.map(s => `<section class="sm-sl${s.ref ? ' sm-ref' : ''}" id="sm-s${s.i}" d
 </section>`).join('')}
 <p class="sm-end">— end of script —</p></main>`;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  const pad = () => { $('#sm-main').style.paddingTop = ($('#sm-bar').offsetHeight + 12) + 'px'; }; pad(); addEventListener('resize', pad);
+  const PV = [26, 36, 48]; let pvOn = localStorage.getItem('sm-pv') !== '0', pvSize = +(localStorage.getItem('sm-pvs') || 1) % 3, frame = null;
+  const pad = () => { const h = $('#sm-bar').offsetHeight; $('#sm-main').style.paddingTop = (h + 12) + 'px'; $('#sm-preview').style.top = (h + 10) + 'px'; document.documentElement.style.setProperty('--pv', PV[pvSize] + 'vw'); document.body.classList.toggle('pv', pvOn); $('#sm-pv').classList.toggle('on', pvOn); };
+  pad(); addEventListener('resize', pad); try { new ResizeObserver(pad).observe($('#sm-bar')); } catch (e) {}
+  const mirrorURL = i => { const u = new URL(base()); u.searchParams.set('mirror', ''); u.hash = '#' + (IDS[i] || ''); return u.toString().replace('mirror=', 'mirror'); };
+  const ensureFrame = () => {
+    if (!pvOn || frame || cur < 0) return;
+    frame = document.createElement('iframe'); frame.id = 'sm-frame'; frame.src = mirrorURL(cur); frame.setAttribute('tabindex', '-1'); frame.setAttribute('aria-hidden', 'true');
+    const box = $('#sm-pvbox'); box.textContent = ''; box.appendChild(frame);
+    const hit = document.createElement('div'); hit.id = 'sm-pvhit'; hit.title = 'click = next'; hit.onclick = () => send({ t: 'next' }); box.appendChild(hit);
+  };
+  const dropFrame = () => { if (frame) { frame.remove(); frame = null; $('#sm-pvbox').innerHTML = '<div id="sm-pvwait">スライド表示はオフ ｜ preview off</div>'; } };
 
   /* ----- state ----- */
   let cur = -1, step = 0, nSteps = 0, N = SL.length, seen = 0, follow = true, userScroll = 0;
@@ -2890,7 +2917,7 @@ ${SL.map(s => `<section class="sm-sl${s.ref ? ' sm-ref' : ''}" id="sm-s${s.i}" d
     const m = e.data || {}; if (m.t !== 'state') return;
     seen = performance.now(); const moved = m.cur !== cur || m.step !== step;
     if (!running && !acc && !CLOCK && m.cur >= 1 && m.cur !== cur) startTimer(toSec(SL[m.cur].from) || 0);
-    cur = m.cur; step = m.step; nSteps = m.n; N = m.N; if (moved) render(); tick();
+    cur = m.cur; step = m.step; nSteps = m.n; N = m.N; if (moved) render(); tick(); ensureFrame();
   };
   setInterval(tick, 500); setInterval(() => { if (performance.now() - seen > 1500) send({ t: 'ping' }); }, 1500); send({ t: 'ping' });
 
@@ -2899,6 +2926,8 @@ ${SL.map(s => `<section class="sm-sl${s.ref ? ' sm-ref' : ''}" id="sm-s${s.i}" d
   $('#sm-next').onclick = next; $('#sm-prev').onclick = prev;
   $('#sm-run').onclick = () => running ? pauseTimer() : startTimer();
   $('#sm-reset').onclick = () => { running = false; acc = 0; $('#sm-run').textContent = '▶'; tick(); };
+  $('#sm-pv').onclick = () => { pvOn = !pvOn; localStorage.setItem('sm-pv', pvOn ? '1' : '0'); pad(); pvOn ? ensureFrame() : dropFrame(); };
+  $('#sm-pvsize').onclick = () => { pvSize = (pvSize + 1) % 3; localStorage.setItem('sm-pvs', pvSize); pad(); };
   $('#sm-small').onclick = () => { fs = Math.max(16, fs - 2); localStorage.setItem('sm-fs', fs); apply(); };
   $('#sm-large').onclick = () => { fs = Math.min(60, fs + 2); localStorage.setItem('sm-fs', fs); apply(); };
   $('#sm-theme').onclick = () => { dark = !dark; localStorage.setItem('sm-dark', dark ? '1' : '0'); apply(); };
